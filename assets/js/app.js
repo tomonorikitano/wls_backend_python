@@ -207,6 +207,7 @@
   function navigate(next) {
     if (!deck) return;
     if (next !== page) {
+      if (page === "study") flash.settle();
       if (next === "stats") statsFormat = db.format;
       $(next).dataset.slide = pageOrder.indexOf(next) > pageOrder.indexOf(page) ? "from-right" : "from-left";
     }
@@ -241,12 +242,13 @@
     if (current()) focusAnswer();
   });
   const flash = window.setupFlashcards({
-    $, mobile, current, record,
+    $, mobile, current, record, advance,
     active: () => flashMode() && page === "study" && !$("study").hidden && !!current() && !round.answered,
   });
-  function startRound(pool = deckCards()) {
+  function startRound(pool = deckCards(), reviewing = false) {
     round = { pool, results: [], used: new Set(), size: Math.min(10, pool.length), card: null };
     if (!pool.length) {
+      flash.reset(false);
       const messages = {
         saved: "問題カードの右上にあるしおりを押すと、ここでまとめて学習できます。",
         review: "間違えた単語や「わからない」を選んだ単語がここに入ります。正解すると一覧から外れます。",
@@ -262,6 +264,7 @@
     }
     $("summary").hidden = true;
     $("quiz").hidden = false;
+    $("questionLabel").textContent = reviewing ? "復習 " : "Q.";
     ask();
   }
 
@@ -398,7 +401,8 @@
     updateGoal();
     showSteps();
     if (goalCount() === db.goal) toast("今日の目標を達成しました！");
-    if (flashMode()) return advance();
+    // カードは採点・保存をここで済ませ、次の問題への切り替えを操作側で行う。
+    if (flashMode()) return;
     $("answerForm").hidden = true;
     $("feedback").hidden = false;
     const result = $("result");
@@ -413,22 +417,31 @@
     $("feedback").scrollIntoView({ block: "nearest" });
   }
   function finishRound() {
-    const missed = round.results.filter(r => r.grade !== "correct");
+    const finished = round;
+    const missed = finished.results.filter(r => r.grade !== "correct").map(r => r.card);
     round.card = null;
     $("quiz").hidden = true;
     const panel = $("summary");
     panel.hidden = false;
     const actions = el("div", "", "actions");
-    const resume = button("もう一度学習", () => { startRound(); focusAnswer(); }, "primary");
+    function startButton(label, className, review = false) {
+      function run() {
+        // touchend に続く click や、前の結果画面からの遅延イベントを無視する。
+        if (round !== finished || page !== "study" || panel.hidden) return;
+        startRound(review ? missed : deckCards(), review);
+        focusAnswer();
+        if (mobile.compact()) $("quiz").scrollIntoView({ block: "start" });
+      }
+      const node = button(label, run, className);
+      mobile.resultTap(node, run);
+      return node;
+    }
     panel.replaceChildren(el("h3", "今回の結果"),
       el("p", (round.size - missed.length) + " / " + round.size + " 問正解", "score"));
     if (missed.length) {
-      actions.append(button("間違えた " + missed.length + " 問を復習", () => {
-        startRound(missed.map(r => r.card));
-        focusAnswer();
-      }, "secondary"));
+      actions.append(startButton("間違えた " + missed.length + " 問を復習", "secondary", true));
     }
-    if (deckCards().length) actions.append(resume);
+    if (deckCards().length) actions.append(startButton("もう一度学習", "primary"));
     else actions.append(button("単語帳に戻る", () => select(decks[0]?.id), "primary"));
     panel.append(actions);
     for (const { card, grade } of round.results) {
@@ -436,13 +449,16 @@
       row.append(icon(grade === "correct" ? "check" : "x"), el("strong", card.word), el("span", card.answers.join(" ／ ")));
       panel.append(row);
     }
-    actions.lastChild.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    if (!document.querySelector("dialog[open]")) {
+      if (!mobile.compact()) actions.lastChild.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
   }
   function advance() {
     if (!round.answered || !current()) return;
     if (round.results.length === round.size) return finishRound();
     ask();
+    if (document.querySelector("dialog[open]")) return;
     focusAnswer();
     $("quiz").scrollIntoView({ block: "nearest" });
   }

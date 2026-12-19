@@ -45,6 +45,9 @@ svg { display: block; flex-shrink: 0; }
 .icon { width: 21px; height: 21px; }
 .icon-button { width: 40px; height: 40px; color: #555963; }
 .icon-button:hover, .secondary:hover { background: #efede8; color: var(--ink); }
+@media (hover: none) {
+  #summary .secondary:hover { background: white; }
+}
 .wrap { width: min(1160px, 90%); margin: auto; }
 .row, .top, .section-title, .utilities, nav, .brand, .mode, #source { display: flex; align-items: center; }
 .row, .section-title { justify-content: space-between; gap: 12px; }
@@ -135,6 +138,8 @@ main { min-width: 0; }
 .mode [aria-pressed="true"] { background: white; color: var(--ink); box-shadow: 0 1px 4px #38200117; }
 .mode [aria-pressed="true"] svg { color: #f96623; }
 .mode button:hover, nav button:hover, .helpers button:hover { color: var(--accent); }
+/* 下のカードは固定し、一番上のカードだけをめくる。 */
+#cardStack { position: relative; isolation: isolate; margin-bottom: 38px; }
 .card {
   position: relative;
   min-height: clamp(360px, 45vh, 465px);
@@ -143,14 +148,13 @@ main { min-width: 0; }
   padding: 24px 32px 26px;
   box-shadow: 0 3px 6px #33200605, 0 10px 30px #523c1f05;
   border-radius: 24px;
-  margin-bottom: 38px;
 }
-.card::before, .card::after {
-  content: ""; position: absolute; inset: 24px 12px -8px; border-radius: 0 0 23px 23px;
+#cardStack::before, #cardStack::after {
+  content: ""; position: absolute; inset: 24px 12px -8px; border-radius: 23px; pointer-events: none;
   border: 1px solid var(--line); background: #fffefa; z-index: -1;
   box-shadow: 0 4px 9px #39250806;
 }
-.card::before { inset: 24px 25px -15px; z-index: -2; }
+#cardStack::before { inset: 24px 25px -15px; z-index: -2; }
 .card-top { gap: 20px; }
 .question-no { display: flex; align-items: baseline; gap: 8px; font: 600 16px/1 "Segoe UI", Arial, sans-serif; color: var(--muted); }
 .question-no b { color: #e75716; font-size: 21px; font-weight: 750; }
@@ -370,9 +374,10 @@ textarea { resize: vertical; }
   .mode { padding: 3px; border-radius: 11px; margin-left: auto; }
   .mode button { font-size: 12px; height: 32px; padding: 0 9px; gap: 4px; border-radius: 8px; }
   .mode .icon { width: 15px; height: 15px; }
-  .card { padding: 16px 19px 20px; min-height: clamp(290px, 40svh, 380px); border-radius: 19px; margin-bottom: 30px; }
-  .card::before { inset: 18px 18px -11px; }
-  .card::after { inset: 18px 9px -6px; }
+  .card { padding: 16px 19px 20px; min-height: clamp(290px, 40svh, 380px); border-radius: 19px; }
+  #cardStack { margin-bottom: 30px; }
+  #cardStack::before { inset: 18px 18px -11px; }
+  #cardStack::after { inset: 18px 9px -6px; }
   .card-top { gap: 12px; }
   .question-no { gap: 5px; font-size: 14px; }
   .question-no b { font-size: 18px; }
@@ -786,6 +791,15 @@ textarea { resize: vertical; }
 }
 @media (max-width: 840px), (pointer: coarse) and (max-height: 540px) {
   #studyCard[data-flash="true"] { touch-action: pan-y pinch-zoom; }
+  #quiz:has(#studyCard[data-flash="true"]) { overflow-x: clip; overflow-clip-margin: 13px; }
+  #quiz[data-choice="yes"] #studyCard { border-color: #4cb294; background: #effcf6; }
+  #quiz[data-choice="no"] #studyCard { border-color: #df897b; background: #fff3ef; }
+  #quiz[data-choice="yes"] #flashYes { color: white; background: var(--green); }
+  #quiz[data-choice="no"] #flashNo { color: white; background: var(--red); }
+  #summary .actions button { min-height: 48px; transform: none; }
+  #summary .actions button:active { filter: brightness(.94); }
+  #quiz { scroll-margin-top: 12px; }
+  .question-no { white-space: nowrap; }
   #studyCard[data-flash="true"][data-revealed="false"] { cursor: pointer; }
   #studyCard[data-flash="true"] img { -webkit-user-drag: none; }
   #reveal, #flashActions kbd { display: none; }
@@ -798,7 +812,8 @@ textarea { resize: vertical; }
 @media (max-width: 680px) {
   .study-options { width: 100%; gap: 6px; justify-content: space-between; }
   .study-options button { padding-inline: 8px; }
-  #studyCard[data-flash="true"] { min-height: clamp(245px, 35svh, 355px); margin-bottom: 20px; }
+  #cardStack:has([data-flash="true"]) { margin-bottom: 20px; }
+  #studyCard[data-flash="true"] { min-height: clamp(245px, 35svh, 355px); }
   #studyCard[data-flash="true"] .prompt { padding-block: 12px; }
   #studyCard[data-flash="true"] .card-foot { min-height: 52px; }
   #studyCard[data-flash="true"] .fox { max-width: 91px; }

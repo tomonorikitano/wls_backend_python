@@ -31,6 +31,33 @@ window.setupMobile = function ({ $, el, select, labelButton }) {
     labelButton($("editDeck"), compact() ? "まとめて編集" : "単語帳を編集", "edit");
   }
 
+  // Safari がタップ後の click を送らない場合も、指を離した時点で結果画面を進める。
+  // スクロールやピンチは横取りせず、マウス・キーボード用の click も残す。
+  function resultTap(node, run) {
+    let start;
+    node.addEventListener("touchstart", event => {
+      start = null;
+      if (!compact() || event.touches.length !== 1) return;
+      const { identifier, clientX, clientY } = event.touches[0];
+      start = { identifier, clientX, clientY };
+    }, { passive: true });
+    function nearStart(touch) {
+      return start && touch && start.identifier === touch.identifier &&
+        Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) <= 12;
+    }
+    node.addEventListener("touchmove", event => {
+      if (event.touches.length !== 1 || !nearStart(event.touches[0])) start = null;
+    }, { passive: true });
+    node.addEventListener("touchcancel", () => { start = null; });
+    node.addEventListener("touchend", event => {
+      const tapped = !event.touches.length && nearStart(event.changedTouches[0]);
+      start = null;
+      if (!tapped) return;
+      event.preventDefault();
+      run();
+    }, { passive: false });
+  }
+
   function size(area) {
     const height = Math.round(viewport?.height || window.innerHeight);
     const top = Math.round(Math.max(0, viewport?.offsetTop || 0));
@@ -89,6 +116,6 @@ window.setupMobile = function ({ $, el, select, labelButton }) {
   window.addEventListener("resize", schedule);
   media.addEventListener("change", () => { buttonText(); layout(); });
   buttonText();
-  return { compact, menus, choose, layout,
+  return { compact, menus, choose, layout, resultTap,
     composing: () => compact() && (composing || committing) };
 };
