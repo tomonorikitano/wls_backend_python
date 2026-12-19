@@ -86,28 +86,30 @@
           </div>
         </div>
         <div id="quiz" hidden>
-          <article class="card" id="studyCard" tabindex="-1" aria-labelledby="word">
-            <div class="row card-top">
-              <div class="question-no"><b>Q.<span id="number"></span></b><span class="slash">/</span><span id="total"></span></div>
-              <div id="steps" aria-hidden="true"></div>
-              <button id="save" class="icon-button save" aria-label="この単語を保存" data-icon="bookmark"></button>
-            </div>
-            <div class="prompt" aria-live="polite" aria-atomic="true">
-              <div id="image"></div>
-              <div class="word-line">
-                <h3 id="word" dir="auto"></h3>
-                <button id="speak" class="icon-button" aria-label="発音を聞く" title="発音を聞く" data-icon="volume"></button>
+          <div id="cardStack">
+            <article class="card" id="studyCard" tabindex="-1" aria-labelledby="word">
+              <div class="row card-top">
+                <div class="question-no"><b><span id="questionLabel">Q.</span><span id="number"></span></b><span class="slash">/</span><span id="total"></span></div>
+                <div id="steps" aria-hidden="true"></div>
+                <button id="save" class="icon-button save" aria-label="この単語を保存" data-icon="bookmark"></button>
               </div>
-              <div class="sub"><span id="pos"></span><span id="phonetic"></span></div>
-              <div id="flashAnswer" dir="auto" hidden></div>
-            </div>
-            <div class="card-foot">
-              <div class="memory" title="0〜6の7段階。正解するとレベルが上がります。">
-                記憶レベル<span id="level"></span>
+              <div class="prompt" aria-live="polite" aria-atomic="true">
+                <div id="image"></div>
+                <div class="word-line">
+                  <h3 id="word" dir="auto"></h3>
+                  <button id="speak" class="icon-button" aria-label="発音を聞く" title="発音を聞く" data-icon="volume"></button>
+                </div>
+                <div class="sub"><span id="pos"></span><span id="phonetic"></span></div>
+                <div id="flashAnswer" dir="auto" hidden></div>
               </div>
-              <img class="fox" src="assets/images/fox.svg" width="186" height="132" alt="">
-            </div>
-          </article>
+              <div class="card-foot">
+                <div class="memory" title="0〜6の7段階。正解するとレベルが上がります。">
+                  記憶レベル<span id="level"></span>
+                </div>
+                <img class="fox" src="assets/images/fox.svg" width="186" height="132" alt="">
+              </div>
+            </article>
+          </div>
           <div id="flashActions" hidden>
             <button id="reveal" class="primary" aria-controls="flashAnswer" aria-keyshortcuts="Enter">答えを見る <kbd>Enter</kbd></button>
             <button id="tapHint" class="phone-only" aria-controls="flashAnswer">カードをタップして答えを見る</button>
