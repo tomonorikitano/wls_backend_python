@@ -5,14 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf9f6">
   <title>Wordbook · 単語学習</title>
-  <link rel="stylesheet" href="ver2_sets/Main5.css">
-  <script defer src="ver2_sets/config.js"></script>
-  <script defer src="ver2_sets/study.js"></script>
-  <script defer src="ver2_sets/sample.js"></script>
-  <script defer src="ver2_sets/manage.js"></script>
-  <script defer src="ver2_sets/editor.js"></script>
-  <script defer src="ver2_sets/sound.js"></script>
-  <script defer src="ver2_sets/app.js"></script>
+  <link rel="stylesheet" href="assets/css/Main5.css">
+  <script defer src="assets/config.js"></script>
+  <script defer src="assets/js/study.js"></script>
+  <script defer src="assets/js/sample.js"></script>
+  <script defer src="assets/js/manage.js"></script>
+  <script defer src="assets/js/mobile.js"></script>
+  <script defer src="assets/js/flashcards.js"></script>
+  <script defer src="assets/js/prompt-data.js"></script>
+  <script defer src="assets/js/assist.js"></script>
+  <script defer src="assets/js/editor.js"></script>
+  <script defer src="assets/js/sound.js"></script>
+  <script defer src="assets/js/app.js"></script>
 </head>
 <body>
   <header>
@@ -32,6 +36,7 @@
       </nav>
       <div class="utilities">
         <span id="source" data-icon="database">サンプル</span>
+        <button id="openAI" class="icon-button" aria-label="AI支援" aria-haspopup="dialog" title="単語データの作成・検証をAIに依頼">AI</button>
         <button id="openHelp" class="icon-button" aria-label="操作ヘルプ" aria-haspopup="dialog" title="操作ヘルプ" data-icon="help"></button>
         <button id="mute" class="icon-button" aria-label="効果音" title="効果音" data-icon="volume"></button>
         <button id="settings" class="icon-button" title="学習設定" aria-label="学習設定" data-icon="settings"></button>
@@ -65,14 +70,23 @@
       <div id="loading" role="status">単語帳を読み込んでいます…</div>
       <section id="study" hidden aria-labelledby="deckName">
         <div class="section-title main-title">
-          <h2 id="deckName"></h2>
-          <div class="mode" role="group" aria-label="出題モード">
-            <button data-mode="memory" data-icon="brain" title="記憶レベルの低い単語を優先します">苦手優先</button>
-            <button data-mode="random" data-icon="shuffle">ランダム</button>
+          <div class="deck-picker">
+            <h2 id="deckName"></h2>
+            <select id="studyDeck" aria-label="学習する単語帳を選択"></select>
+          </div>
+          <div class="study-options">
+            <div class="mode" role="group" aria-label="解答形式">
+              <button data-format="typing" data-icon="edit">入力式</button>
+              <button data-format="flashcard" data-icon="cards">単語カード</button>
+            </div>
+            <div class="mode" role="group" aria-label="出題モード">
+              <button data-mode="memory" data-icon="brain" title="記憶レベルの低い単語を優先します">苦手優先</button>
+              <button data-mode="random" data-icon="shuffle">ランダム</button>
+            </div>
           </div>
         </div>
         <div id="quiz" hidden>
-          <article class="card">
+          <article class="card" id="studyCard" tabindex="-1" aria-labelledby="word">
             <div class="row card-top">
               <div class="question-no"><b>Q.<span id="number"></span></b><span class="slash">/</span><span id="total"></span></div>
               <div id="steps" aria-hidden="true"></div>
@@ -85,14 +99,22 @@
                 <button id="speak" class="icon-button" aria-label="発音を聞く" title="発音を聞く" data-icon="volume"></button>
               </div>
               <div class="sub"><span id="pos"></span><span id="phonetic"></span></div>
+              <div id="flashAnswer" dir="auto" hidden></div>
             </div>
             <div class="card-foot">
               <div class="memory" title="0〜6の7段階。正解するとレベルが上がります。">
                 記憶レベル<span id="level"></span>
               </div>
-              <img class="fox" src="ver2_sets/fox.svg" width="186" height="132" alt="">
+              <img class="fox" src="assets/images/fox.svg" width="186" height="132" alt="">
             </div>
           </article>
+          <div id="flashActions" hidden>
+            <button id="reveal" class="primary" aria-controls="flashAnswer" aria-keyshortcuts="Enter">答えを見る <kbd>Enter</kbd></button>
+            <button id="tapHint" class="phone-only" aria-controls="flashAnswer">カードをタップして答えを見る</button>
+            <p id="flashQuestion" hidden>覚えていましたか？<span class="phone-only">左にスワイプで「いいえ」・右で「はい」</span></p>
+            <button id="flashNo" aria-keyshortcuts="A ArrowLeft" disabled>← いいえ <kbd>A</kbd></button>
+            <button id="flashYes" aria-keyshortcuts="D ArrowRight" disabled><kbd>D</kbd> はい →</button>
+          </div>
           <form id="answerForm" autocomplete="off">
             <div class="answer-row">
               <input id="answer" type="text" placeholder="答えを入力" aria-label="答え" enterkeyhint="done" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -114,7 +136,10 @@
       </section>
       <section id="list" hidden aria-labelledby="listTitle">
         <div class="section-title main-title">
-          <h2 id="listTitle"></h2>
+          <div class="deck-picker">
+            <h2 id="listTitle"></h2>
+            <select id="listDeck" aria-label="一覧の単語帳を選択"></select>
+          </div>
           <div id="listActions" hidden>
             <button id="editDeck" class="secondary" data-icon="edit">単語帳を編集</button>
             <button id="addWords" class="primary" data-icon="plus">単語を追加</button>
@@ -146,7 +171,13 @@
         <div id="entries" class="panel"></div>
       </section>
       <section id="stats" hidden aria-label="学習記録">
-        <div class="section-title main-title"><h2>学習記録</h2></div>
+        <div class="section-title main-title">
+          <h2>学習記録</h2>
+          <div class="mode" role="group" aria-label="記録の表示形式">
+            <button data-record="typing">入力式</button>
+            <button data-record="flashcard">単語カード</button>
+          </div>
+        </div>
         <div id="records" class="panel"></div>
       </section>
     </main>
@@ -162,7 +193,10 @@
     </div>
     <details data-topic="study">
       <summary data-icon="book">学習と復習</summary>
+      <p class="phone-only">タブの下の単語帳名を押すと、別の単語帳を選べます。</p>
       <p>答えを入力し、Enter で採点。もう一度押すと次の問題に進みます。答えに迷ったら「ヒントを見る」を押してください。</p>
+      <p>「単語カード」は答えを見てから、覚えていたかを「いいえ」「はい」で選びます。PCでは Enter で答えを表示し、A・← で「いいえ」、D・→ で「はい」。スマホではカードをタップして答えを表示し、左・右のスワイプでも回答できます。</p>
+      <p>解答形式を変えると新しいセットになります。回答済みの記録と「要復習」は形式別に残ります。</p>
       <p>「苦手優先」は記憶レベルの低い単語を多く出します。間違えた単語と無回答の単語は「要復習」に入り、正解すると外れます。</p>
       <p>しおりを押すと「保存した単語」に残せます。スマホでは左上のメニューから開けます。</p>
     </details>
@@ -173,19 +207,68 @@
     </details>
     <details data-topic="editor">
       <summary data-icon="edit">単語帳の作成と編集</summary>
+      <p class="phone-only">「単語を追加」と鉛筆は1語ずつ入力できます。「保存して次を追加」で続けて登録できます。複数行の貼り付けや削除、単語帳名の変更は「まとめて編集」から行います。</p>
       <p>単語帳の「＋」で新規作成。「単語一覧」では行の鉛筆から修正、画像ボタンからPNGを追加できます。画像の × で画像だけ外せます。</p>
       <p>「まとめて入力」に単語と意味の2列を貼り付け、「表に反映」を押します。同じ単語の意味を変えるときは更新欄にチェックします。</p>
       <p>削除する行を選び「選択を削除」を押します。保存前なら「直前の削除を戻す」で取り消せます。</p>
     </details>
     <details data-topic="stats">
       <summary data-icon="chart">学習記録と目標</summary>
-      <p>直近7日間の解答数と累計の正答率を表示します。無回答も解答数に含みます。</p>
+      <p>入力式と単語カードを切り替えて、直近7日間の解答数と累計の正答率を確認できます。無回答も含みます。今日の目標は両形式の合計です。</p>
       <p>「今日の目標」の鉛筆か、右上の歯車から1日の目標を変えられます。学習記録はこのブラウザーに保存されます。</p>
+    </details>
+    <details data-topic="ai">
+      <summary data-icon="bulb">AIで作成・検証</summary>
+      <p>右上の「AI」で条件を選び、依頼文をコピーして、お使いの対話型AIに貼り付けます。単語帳の内容を共有してよいか事前にご確認ください。</p>
+      <p>AIの回答を確認したら「まとめて入力へ」を押し、データの部分だけを貼り付けます。修正案は先頭の ID を含めてコピーしてください。</p>
     </details>
     <details data-topic="sound">
       <summary data-icon="volume">発音と効果音</summary>
       <p>単語の横のスピーカーで発音を聞けます。右上のスピーカーは採点音のオン・オフ、歯車は音量と読み上げ言語の設定です。</p>
     </details>
+  </dialog>
+  <dialog id="aiDialog" aria-labelledby="aiTitle">
+    <div class="row">
+      <h2 id="aiTitle">AI支援</h2>
+      <button class="icon-button close" aria-label="AI支援を閉じる" data-icon="x" autofocus></button>
+    </div>
+    <div class="mode ai-tabs" role="group" aria-label="AIに依頼する内容">
+      <button id="aiCreate" aria-pressed="true">単語データ作成支援</button>
+      <button id="aiVerify" aria-pressed="false">単語データ検証支援</button>
+    </div>
+    <div class="ai-fields">
+      <label id="aiDestination">作成先
+        <select id="aiKind">
+          <option value="new">新しい単語帳を作成</option>
+          <option value="append">既存の単語帳に追加</option>
+        </select>
+      </label>
+      <label id="aiDeckLabel" hidden>対象の単語帳<select id="aiDeck"></select></label>
+      <div id="aiConditions">
+        <label>作成する単語数<input id="aiCount" type="number" min="1" step="1" value="10" inputmode="numeric"></label>
+        <label>難易度<select id="aiDifficulty"></select></label>
+        <p id="aiDescription"></p>
+      </div>
+      <label id="aiRangeLabel" hidden>検証範囲
+        <select id="aiRange">
+          <option value="all">単語帳の全データ</option>
+          <option value="some">単語を選んで検証</option>
+        </select>
+      </label>
+      <div id="aiSelection" hidden>
+        <input id="aiSearch" type="search" aria-label="検証する単語を検索" placeholder="単語・意味・別解で検索">
+        <div id="aiOptions" role="group" aria-label="検証する単語（複数選択可）"></div>
+        <div class="row"><span id="aiSelected" role="status"></span><button id="aiClear">選択を解除</button></div>
+      </div>
+      <label><span class="row">依頼文のプレビュー<small id="aiSize"></small></span><textarea id="aiPrompt" rows="7" readonly spellcheck="false"></textarea></label>
+      <p id="aiPrivacy">画像と学習記録は含みません。アプリからAIへの送信はありません。共有する内容を確認し、お使いのAIに貼り付けてください。</p>
+      <p id="aiStatus" role="status"></p>
+    </div>
+    <div class="ai-actions">
+      <button id="aiCopy" class="primary" data-icon="copy">依頼文をコピー</button>
+      <button id="aiImport" class="secondary">まとめて入力へ</button>
+    </div>
+    <p id="aiNext"></p>
   </dialog>
   <dialog id="preferences" aria-labelledby="prefTitle">
     <div class="row"><h2 id="prefTitle">学習設定</h2><button class="icon-button close" aria-label="閉じる" data-icon="x"></button></div>
@@ -220,6 +303,31 @@
       <button id="exitEditor" class="icon-button" aria-label="閉じる" data-icon="x"></button>
     </div>
     <form id="editorForm">
+      <div id="singleDraft" hidden>
+        <div class="single-context">
+          <span data-icon="book"><span id="singleDeck"></span></span>
+          <span id="singleScope"></span>
+        </div>
+        <p id="addedNotice" role="status"></p>
+        <label>単語・問題
+          <textarea id="singleWord" rows="1" placeholder="例　journey" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+        </label>
+        <label>意味・答え
+          <textarea id="singleMeaning" rows="1" placeholder="例　旅行" autocomplete="off"></textarea>
+        </label>
+        <details id="singleMore">
+          <summary id="singleMoreTitle">別解・画像</summary>
+          <label id="aliasLabel">別解（複数の場合は | で区切る）
+            <input id="singleAliases" type="text" placeholder="例　旅" autocomplete="off">
+          </label>
+          <div class="single-image">
+            <img id="singlePreview" alt="登録画像" referrerpolicy="no-referrer" hidden>
+            <input type="file" id="singleFile" accept="image/png" hidden>
+            <button type="button" class="secondary" id="chooseImage">PNGを選択</button>
+            <button type="button" class="danger" id="removeImage">画像を外す</button>
+          </div>
+        </details>
+      </div>
       <div id="draft">
         <div class="name-row">
           <label>単語帳の名前<input id="newName" maxlength="80" placeholder="例　試験対策"></label>
@@ -232,9 +340,10 @@
           <button type="button" id="removeSelected" class="danger" data-icon="trash" disabled>選択を削除</button>
         </div>
         <div id="pastePanel" hidden>
-          <label>単語と意味を1行に1組ずつ貼り付け<textarea id="newWords" rows="4" placeholder="apple,りんご&#10;blue,青"></textarea></label>
-          <p class="muted">カンマかタブで区切ります。Excelの2列も貼り付けられます。</p>
-          <label class="check"><input type="checkbox" id="updateMatches">同じ単語がある場合は意味を更新する</label>
+          <label><span id="pasteTitle">単語と意味を1行に1組ずつ貼り付け</span><textarea id="newWords" rows="4" placeholder="apple,りんご&#10;blue,青"></textarea></label>
+          <p class="muted" id="pasteHint"></p>
+          <label class="check" id="correctionLabel"><input type="checkbox" id="aiUpdate">AIの修正案をIDで照合する（更新のみ）</label>
+          <label class="check" id="updateLabel"><input type="checkbox" id="updateMatches">同じ単語がある場合は意味を更新する</label>
           <button type="button" class="secondary" id="importRows">表に反映</button>
         </div>
         <div class="edit-grid">
@@ -253,6 +362,7 @@
         <p id="changeCounts"></p>
         <ul id="changeList"></ul>
         <p id="warning"></p>
+        <label id="aiRiskLabel" class="check" hidden><input type="checkbox" id="aiRisk">削除・再登録で記憶レベルが初期化される可能性を理解し、上記の変更を承認します。</label>
         <button id="exportChanges" type="button">変更前と変更後を保存（JSON）</button>
         <div id="sending" hidden><progress id="saveProgress" max="1" value="0"></progress><p id="saveStatus" role="status"></p></div>
       </div>
@@ -261,6 +371,7 @@
         <button type="button" class="danger" id="deleteDeck" data-icon="trash">単語帳を削除</button>
         <button type="button" class="secondary" id="cancelEdit">キャンセル</button>
         <button class="primary" id="saveDeck">変更を確認</button>
+        <button type="submit" class="secondary" id="saveAnother" hidden>保存して次を追加</button>
       </div>
     </form>
   </dialog>
