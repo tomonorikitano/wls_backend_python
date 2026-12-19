@@ -114,52 +114,94 @@ window.setupFlashcards = function ({ $, mobile, active, current, record, advance
     const tilt = Math.max(-7, Math.min(7, dx / 21));
     return "translateX(" + (dx * .88) + "px) rotate(" + tilt + "deg)";
   }
-  function qualifies(dx, dy) {
-    return Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.5;
-  }
   function returnCard() {
     const transform = card.style.transform;
     clearDrag();
     if (transform) play({ transform }, rest, 165);
   }
-  card.addEventListener("pointerdown", event => {
-    if (drag) returnCard();
-    // 送り出し中に始まったタップで次の問題を開かない。
-    suppressClick = !!motion?.pending;
-    if (!mobile.compact() || !learning() || onControl(event) || !event.isPrimary || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, ready: revealed };
-    card.setPointerCapture?.(event.pointerId);
-  });
-  card.addEventListener("pointermove", event => {
-    if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) > 12) suppressClick = true;
-    if (!drag.ready || !canAnimate()) return;
-    if (Math.abs(dx) < 5 || Math.abs(dx) <= Math.abs(dy)) {
-      card.style.removeProperty("transform");
-      delete $("quiz").dataset.choice;
-      return;
-    }
-    stopMotion();
-    card.style.transform = offset(dx);
-    if (qualifies(dx, dy)) $("quiz").dataset.choice = dx > 0 ? "yes" : "no";
-    else delete $("quiz").dataset.choice;
-  });
-  function cancelDrag(event) {
-    if (!drag || drag.id !== event.pointerId) return;
+  function cancelDrag() {
+    if (!drag) return;
     suppressClick = true;
     returnCard();
   }
-  card.addEventListener("pointercancel", cancelDrag);
-  card.addEventListener("lostpointercapture", cancelDrag);
-  card.addEventListener("pointerup", event => {
-    if (!drag || drag.id !== event.pointerId) return;
-    const { x, y, ready } = drag;
-    const dx = event.clientX - x, dy = event.clientY - y;
-    // 指を離した後の click で、次のカードの答えまで開くことを防ぐ。
-    suppressClick ||= Math.max(Math.abs(dx), Math.abs(dy)) > 12;
-    if (ready && mobile.compact() && learning() && qualifies(dx, dy)) evaluate(dx > 0, dx);
+  function beginDrag(event, point) {
+    if (drag) returnCard();
+    // 送り出し中に始まったタップで次の問題を開かない。
+    suppressClick = !!motion?.pending;
+    if (!mobile.compact() || !learning() || onControl(event)) return;
+    drag = {
+      pointerId: point.pointerId, touchId: point.identifier,
+      x: point.clientX, y: point.clientY, scrollY: window.scrollY, ready: revealed, axis: null,
+    };
+  }
+  function swipeDistance(point) {
+    const dx = point.clientX - drag.x;
+    const x = Math.abs(dx), y = Math.abs(point.clientY - drag.y);
+    // 指を置いた直後のぶれを除いて方向を一度だけ決める。
+    // 横に払い始めたら、その後の上下動で判定を取り消さない。
+    if (!drag.axis) {
+      if (x >= 8 && x >= y) drag.axis = "horizontal";
+      else if (y >= 10) drag.axis = "vertical";
+    }
+    if (drag.axis === "vertical" || Math.max(x, y) > 12) suppressClick = true;
+    return drag.ready && drag.axis === "horizontal" ? dx : null;
+  }
+  function moveDrag(point, touchEvent) {
+    if (Math.abs(window.scrollY - drag.scrollY) > 8) return cancelDrag();
+    const dx = swipeDistance(point);
+    if (dx === null) return;
+    // 答えを表示したカードを横に動かしている間だけ、縦スクロールへの切り替わりを防ぐ。
+    if (touchEvent?.cancelable) touchEvent.preventDefault();
+    if (!canAnimate()) return;
+    stopMotion();
+    card.style.transform = offset(dx);
+    if (Math.abs(dx) >= threshold) $("quiz").dataset.choice = dx > 0 ? "yes" : "no";
+    else delete $("quiz").dataset.choice;
+  }
+  function endDrag(point) {
+    if (Math.abs(window.scrollY - drag.scrollY) > 8) return cancelDrag();
+    const dx = swipeDistance(point);
+    if (dx !== null && Math.abs(dx) >= threshold && mobile.compact() && learning()) evaluate(dx > 0, dx);
     else returnCard();
+  }
+
+  // Safari では指の操作を touch で追跡し、同じ指の pointer イベントと二重に処理しない。
+  card.addEventListener("touchstart", event => {
+    if (event.touches.length !== 1) return cancelDrag();
+    beginDrag(event, event.touches[0]);
+  }, { passive: true });
+  card.addEventListener("touchmove", event => {
+    if (drag?.touchId == null) return;
+    if (event.touches.length !== 1 || event.touches[0].identifier !== drag.touchId) return cancelDrag();
+    moveDrag(event.touches[0], event);
+  }, { passive: false });
+  card.addEventListener("touchend", event => {
+    if (drag?.touchId == null) return;
+    if (event.touches.length || event.changedTouches[0]?.identifier !== drag.touchId) return cancelDrag();
+    endDrag(event.changedTouches[0]);
+  }, { passive: true });
+  card.addEventListener("touchcancel", () => {
+    if (drag?.touchId != null) cancelDrag();
+  });
+
+  // マウス、ペン、Pointer Events のみの環境でも同じ方向判定を使う。
+  const trackedPointer = event => drag?.pointerId != null && drag.pointerId === event.pointerId;
+  card.addEventListener("pointerdown", event => {
+    if (event.pointerType === "touch" && "ontouchstart" in window) return;
+    if (!event.isPrimary || event.button !== 0) return cancelDrag();
+    beginDrag(event, event);
+    if (drag) card.setPointerCapture?.(event.pointerId);
+  });
+  card.addEventListener("pointermove", event => {
+    if (trackedPointer(event)) moveDrag(event);
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    card.addEventListener(type, event => {
+      if (trackedPointer(event)) cancelDrag();
+    });
+  }
+  card.addEventListener("pointerup", event => {
+    if (trackedPointer(event)) endDrag(event);
   });
   card.addEventListener("click", event => {
     if (mobile.compact() && !suppressClick && !onControl(event)) reveal();
